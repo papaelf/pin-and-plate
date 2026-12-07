@@ -495,6 +495,10 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 .goal-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; }
 .goal-top b { font-variant-numeric: tabular-nums; }
 .goal-lvl { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.goal-tag { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+.goal-sub { font-size: 13px; color: var(--muted); }
+.goal-sub b { color: var(--ink); font-weight: 600; }
+.first-badge { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 5px; padding: 1px 6px; margin-right: 6px; vertical-align: 1px; }
 .goal-row { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 8px 0 12px; border-bottom: 1px solid var(--line); }
 .goal-row:last-of-type { border-bottom: 0; }
 .goal-row .nm { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
@@ -640,7 +644,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     M("db-rdl", "Dumbbell RDL", "free", "legs", "Hamstrings", "dumbbell"),
     M("db-lunge", "Dumbbell Lunge", "free", "legs", "Quads, glutes", "dumbbell"),
     // Added for full muscle-head coverage in the presets (and to replace your custom versions)
-    M("preacher-curl", "Preacher Curl", "free", "biceps", "Biceps · short head", "curl"),
+    M("preacher-curl", "Preacher Curl", "biceps", "biceps", "Biceps · short head", "curl", { equip: "Preacher machine or bar" }),
     M("incline-db-curl", "Incline Dumbbell Curl", "free", "biceps", "Biceps · long head", "bench"),
     M("bayesian-curl", "Bayesian Cable Curl", "cable", "biceps", "Biceps · long head", "cable"),
     M("rope-hammer-curl", "Rope Hammer Curl", "cable", "biceps", "Brachialis, forearms", "cable"),
@@ -736,50 +740,61 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 
   // ---------- Presets: each slot targets one muscle (or head); the machine rotates every week ----------
   const PLANS = {
+    // [focus, sets, reps, machine options, do-first]
     push: { label: "Push", sub: "Chest, shoulders, triceps", slots: [
-      ["Chest · middle (flat press)", 3, "6–10", ["chest-press", "smith-bench", "db-bench", "hs-chest", "plate-bench"]],
-      ["Chest · upper (incline)", 3, "8–12", ["smith-incline", "db-incline", "incline-press-m", "hs-incline", "cable-incline-press"]],
+      ["Chest · middle (flat press)", 4, "6–10", ["chest-press", "smith-bench", "db-bench", "hs-chest", "plate-bench"], 1],
+      ["Chest · upper (incline press)", 3, "8–12", ["smith-incline", "db-incline", "incline-press-m", "hs-incline", "cable-incline-press"], 1],
+      ["Front delts (shoulder press)", 3, "8–12", ["shoulder-press", "db-ohp", "hs-shoulder", "smith-ohp", "cable-shoulder-press"]],
       ["Chest · stretch (fly)", 3, "10–15", ["pec-deck", "cable-fly", "cable-fly-low", "db-fly"]],
-      ["Front delts (press)", 3, "8–12", ["shoulder-press", "db-ohp", "hs-shoulder", "smith-ohp", "cable-shoulder-press"]],
       ["Side delts (lateral raise)", 3, "12–15", ["lat-raise-m", "cable-lat-raise", "lat-raise"]],
-      ["Triceps · long head (overhead)", 3, "10–15", ["overhead-tri", "db-overhead-tri"]],
-      ["Triceps · lateral & medial heads", 3, "10–15", ["tri-pushdown", "seated-dip", "tri-ext", "dips"]],
+      ["Triceps · long head (overhead)", 3, "10–12", ["overhead-tri", "db-overhead-tri"]],
+      ["Triceps · lateral & medial heads", 2, "10–12", ["tri-pushdown", "seated-dip", "tri-ext", "dips"]],
     ] },
     pull: { label: "Pull", sub: "Back, rear delts, biceps", slots: [
-      ["Lats (vertical pull)", 3, "6–10", ["lat-pulldown", "cable-lat", "hs-pulldown", "assist-pullup", "plate-pulldown"]],
-      ["Mid back (row)", 3, "8–12", ["seated-row", "cable-row", "hs-row", "plate-row", "db-row"]],
-      ["Lats · stretch (straight arm)", 2, "12–15", ["straight-arm", "shoulder-extension"]],
+      ["Lats (vertical pull)", 4, "6–10", ["lat-pulldown", "cable-lat", "hs-pulldown", "assist-pullup", "plate-pulldown"], 1],
+      ["Mid back (row)", 4, "8–12", ["seated-row", "cable-row", "hs-row", "plate-row", "db-row"], 1],
       ["Rear delts", 3, "12–15", ["rear-delt", "face-pull"]],
-      ["Biceps · long head (arm behind you)", 3, "10–12", ["incline-db-curl", "bayesian-curl"]],
-      ["Biceps · short head (arm in front)", 3, "10–12", ["preacher-curl", "bicep-curl"]],
+      ["Lats · stretch (straight arm)", 2, "12–15", ["straight-arm", "shoulder-extension"]],
+      ["Biceps · long head (arm behind you)", 2, "10–12", ["incline-db-curl", "bayesian-curl"]],
+      ["Biceps · short head (arm in front)", 2, "10–12", ["preacher-curl", "bicep-curl"]],
       ["Brachialis & forearms (neutral grip)", 2, "10–12", ["hammer-curl", "rope-hammer-curl"]],
     ] },
     legs: { label: "Legs", sub: "Quads, hamstrings, glutes, calves, core", slots: [
-      ["Quads & glutes (squat or press)", 3, "6–10", ["smith-squat", "leg-press", "hack-squat", "hs-legpress", "plate-leg-press"]],
+      ["Quads & glutes (squat or press)", 4, "6–10", ["smith-squat", "leg-press", "hack-squat", "hs-legpress", "plate-leg-press"], 1],
+      ["Hamstrings & glutes · hip hinge", 3, "8–10", ["smith-rdl", "db-rdl", "back-ext"], 1],
+      ["Hamstrings · knee (seated curl)", 3, "10–12", ["leg-curl", "lying-leg-curl", "leg-curl"]],
       ["Quads · rectus femoris (extension)", 3, "10–15", ["leg-ext"]],
-      ["Hamstrings · knee (curl, seated is best)", 3, "10–12", ["leg-curl", "lying-leg-curl", "leg-curl"]],
-      ["Hamstrings & glutes · hip hinge", 3, "8–12", ["smith-rdl", "db-rdl", "back-ext"]],
       ["Glutes", 3, "8–12", ["hip-thrust-m", "smith-hip-thrust", "glute-machine", "cable-kickback"]],
-      ["Hips (outer or inner)", 2, "12–15", ["abductor", "adductor"]],
       ["Calves", 3, "10–15", ["calf-raise", "smith-calf"]],
-      ["Core", 3, "10–15", ["ab-crunch", "cybex-ab", "cable-crunch", "roman-ab", "leg-raise", "torso-rot", "ab-machine", "cable-woodchop"]],
+      ["Hips (outer or inner)", 2, "12–15", ["abductor", "adductor"]],
+      ["Core", 2, "10–15", ["ab-crunch", "cybex-ab", "cable-crunch", "roman-ab", "leg-raise", "torso-rot", "ab-machine", "cable-woodchop"]],
     ] },
   };
+  // A planned exercise's slot, found by its focus so plans saved before a reorder still match.
+  const slotOf = pl => PLANS[pl.day] && (PLANS[pl.day].slots.find(x => x[0] === pl.focus) || PLANS[pl.day].slots[pl.slot]);
   // Which week we're in: changes every Monday, so each slot shows a different machine each week.
   const weekNo = k => Math.floor((dateOf(mondayOf(k)).getTime() / 864e5 + 3) / 7);
   function planExercises(plan, k) {
     const used = new Set(), wk = weekNo(k);
-    return PLANS[plan].slots.map(([focus, sets, reps, opts], i) => {
+    return PLANS[plan].slots.map(([focus, sets, reps, opts, first], i) => {
       let ex = opts[(wk + i) % opts.length];
       for (let j = 1; used.has(ex) && j < opts.length; j++) ex = opts[(wk + i + j) % opts.length];
       used.add(ex);
-      return { ex, focus, sets, reps, slot: i };
+      return { ex, focus, sets, reps, slot: i, first: !!first };
     });
   }
 
-  // ---------- 1RM math (NSCA training-load chart: % of 1RM by reps completed) ----------
-  const PCT = { 1: 100, 2: 95, 3: 93, 4: 90, 5: 87, 6: 85, 7: 83, 8: 80, 9: 77, 10: 75, 11: 70, 12: 67, 13: 66, 14: 65.5, 15: 65 };
-  const pctFor = r => r <= 1 ? 100 : r <= 15 ? PCT[r] : 65 * 1.5 / (1 + r / 30);
+  // ---------- 1RM math: the formulas Strength Level uses (Brzycki under 8 reps, Epley over 10, blended for 8-10) ----------
+  // Estimates get unreliable past ~10 reps (LeSuer 1997, Reynolds 2006), so goals only use sets of 10 or fewer.
+  const repFactor = r => {
+    if (r <= 1) return 1;
+    const b = 36 / (37 - Math.min(r, 36)), e = 1 + r / 30;
+    if (r < 8) return b;
+    if (r > 10) return e;
+    const t = (r - 8) / 2;
+    return b * (1 - t) + e * t;
+  };
+  const pctFor = r => 100 / repFactor(r);
   const CHART_REPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
   const roundLoad = w => w >= 40 ? Math.round(w / 5) * 5 : Math.round(w / 2.5) * 2.5;
 
@@ -1288,6 +1303,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     S.custom = S.custom.concat((p.custom || []).filter(e => e && e.id && !customIds.has(e.id)));
     S.notes = { ...S.notes, ...(p.notes || {}) };
     if (Array.isArray(p.favs)) S.favs = p.favs;
+    if (p.cfg && typeof p.cfg === "object") S.cfg = { ...(S.cfg || {}), ...p.cfg };
     S.photos = merged;
     savePrefs();
     migrateCustoms();
@@ -1415,13 +1431,13 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     return `<div class="entry plan">
       <button class="plan-main" data-act="open" data-ex="${esc(e.ex)}" data-id="${esc(e.id)}" data-date="${k}">
         <div class="entry-row">${artHTML(ex)}<div class="entry-main">
-          <span class="plan-focus">${esc(e.planned.focus)}</span>
+          <span class="plan-focus">${e.planned.first ? '<span class="first-badge">Do first</span>' : ""}${esc(e.planned.focus)}</span>
           <span class="entry-name">${esc(ex.name)}</span>
           <span class="plan-target">${e.planned.sets} sets × ${e.planned.reps} reps${ex.equip ? ` · ${esc(ex.equip)}` : ""}</span>
         </div></div>
       </button>
       <div class="plan-acts">
-        ${PLANS[e.planned.day] && PLANS[e.planned.day].slots[e.planned.slot] && PLANS[e.planned.day].slots[e.planned.slot][3].length > 1 ? `<button class="xbtn" data-act="swap" data-id="${esc(e.id)}" aria-label="Swap for another machine">${ICON.swap}</button>` : ""}
+        ${slotOf(e.planned) && slotOf(e.planned)[3].length > 1 ? `<button class="xbtn" data-act="swap" data-id="${esc(e.id)}" aria-label="Swap for another machine">${ICON.swap}</button>` : ""}
         <button class="xbtn" data-act="unplan" data-id="${esc(e.id)}" aria-label="Skip this exercise today">${ICON.x}</button>
       </div>
     </div>`;
@@ -1464,7 +1480,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     const planHead = planDay ? `<div class="plan-head"><div><b>${PLANS[planDay].label} day</b><span>${planDone} of ${plans.length} done · tap an exercise to log it, ✕ to skip it today</span></div><div class="vbar" style="height:6px"><span class="fill" style="width:${Math.round(planDone / plans.length * 100)}%;background:var(--accent)"></span></div></div>` : "";
     const list = entries.length
       ? `${planHead}<div class="list">${entries.slice().sort((a, b) => (a.t || 0) - (b.t || 0)).map(e => entryCard(e, k)).join("")}</div>`
-      : `<div class="empty"><h2>Nothing logged ${k === tk ? "yet today" : "this day"}</h2><p>Pick a workout plan below, or tap <b>Add exercise</b> to log anything.</p></div>`;
+      : `<div class="empty"><h2>Nothing logged ${k === tk ? "yet today" : "this day"}</h2><p>Pick a workout plan above, or tap <b>Add exercise</b> to log anything.</p></div>`;
     const launcher = planDay ? "" : presetLauncher(k, entries.length > 0);
     return `<div class="dayhead">
         <button class="navbtn" data-act="day" data-n="-1" aria-label="Previous day">${ICON.left}</button>
@@ -1528,10 +1544,10 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
       </div>`;
 
     // Strength goals for the big lifts you've done
-    const goalRows = Object.keys(STD).filter(id => allTimeBest(id) && !(TWO_DB.includes(id) && !cfg().dbPerHand))
+    const goalRows = Object.keys(STD).filter(id => goalBest(id) && !(TWO_DB.includes(id) && !cfg().dbPerHand))
       .map(id => `<button class="goal-row" data-act="progex" data-ex="${id}"><span class="nm">${esc(exById(id).name)}</span>${goalHTML(id)}</button>`).join("");
     html += `<div class="section-h">Strength goals</div>` + (goalRows
-      ? `<div class="card">${goalRows}<div class="hint" style="text-align:left">Your best estimated max vs. strength standards for a ${fmt(cfg().bodyweight)} lb man (strengthlevel.com). Change your bodyweight under Backup.</div></div>`
+      ? `<div class="card">${goalRows}<div class="hint" style="text-align:left">${GOAL_NOTE()}</div></div>`
       : `<div class="card"><div class="hint" style="text-align:left">Log a big lift (chest press, Smith bench or squat, pulldown, row, leg extension, leg curl, dumbbell press or curl) to see your level and next goal.</div></div>`);
 
     // Heatmap: last 16 weeks
@@ -1744,37 +1760,61 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     if (minR < lo) return { w: top, r: lo, why: `Same weight. Build back up to ${lo} reps.` };
     return { w: top, r: Math.min(hi, minR + 1), why: `Same weight, one more rep. Go up once you hit ${hi}.` };
   }
-  // Estimated 1-rep max standards for a 175 lb man (averages of the 170 and 180 lb rows on strengthlevel.com).
-  // Dumbbell numbers are per dumbbell. Levels: Beginner, Novice, Intermediate, Advanced, Elite.
+  // 1-rep max standards for a 175 lb man: averages of the 170 and 180 lb male rows on strengthlevel.com.
+  // Strength Level builds these from lifts its users log (about 46 million results). The five levels are
+  // percentiles of those users: Beginner 5th, Novice 20th, Intermediate 50th, Advanced 80th, Elite 95th.
+  // Dumbbells are per hand. Smith machine and sled leg press count added plates only (Strength Level's rule).
   const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
+  const LEVEL_PCT = [5, 20, 50, 80, 95];
   const STD = {
     "smith-bench": [116, 158, 207, 264, 325], "smith-squat": [125, 184, 259, 347, 442],
-    "db-bench": [42, 62, 87, 117, 149], "db-incline": [47, 64, 86, 110, 136],
+    "db-bench": [42, 62, 87, 117, 149], "db-incline": [47, 64, 86, 110, 136], "db-curl": [18, 31, 48, 70, 94],
     "chest-press": [85, 134, 196, 269, 350], "lat-pulldown": [103, 140, 186, 237, 292],
-    "seated-row": [103, 143, 191, 246, 306], "shoulder-press": [64, 108, 167, 239, 318],
+    "cable-row": [103, 143, 191, 246, 306], "shoulder-press": [64, 108, 167, 239, 318],
     "plate-leg-press": [237, 355, 503, 677, 867], "leg-ext": [105, 159, 227, 308, 397],
     "leg-curl": [85, 128, 182, 246, 315], "tri-pushdown": [47, 80, 123, 176, 234],
-    "db-curl": [18, 31, 48, 70, 94], "hammer-curl": [18, 31, 48, 70, 94],
   };
-  Object.assign(STD, { "cable-lat": STD["lat-pulldown"], "cable-row": STD["seated-row"], "smith-incline": STD["smith-bench"].map(v => Math.round(v * .85)) });
+  STD["cable-lat"] = STD["lat-pulldown"];
+  // Machines differ by brand (leverage, cams, stack labels), so these levels are only a rough guide.
+  const MACHINE_STD = ["chest-press", "lat-pulldown", "cable-lat", "cable-row", "shoulder-press", "plate-leg-press", "leg-ext", "leg-curl", "tri-pushdown"];
+  // Best estimated max for goals: working sets of 10 reps or fewer; Smith counts plates only.
+  function goalBest(exId) {
+    const bar = exById(exId).cat === "smith" ? cfg().smithBar : 0;
+    let best = null;
+    Object.keys(S.days).forEach(k => dayEntries(k).forEach(e => {
+      if (e.ex !== exId) return;
+      work(e.sets).forEach(x => {
+        if (x.r > 10 || !(x.w > bar)) return;
+        const v = (x.w - bar) * repFactor(x.r);
+        if (!best || v > best.v) best = { v, k, x };
+      });
+    }));
+    return best;
+  }
+  const GOAL_NOTE = () => `Levels compare your best estimated max (sets of 10 reps or fewer) with strengthlevel.com's data for ${fmt(cfg().bodyweight)} lb men. It's built from lifts its users log, so "Intermediate" means stronger than about half of people who track their lifts there, a group that skews stronger than most gym-goers. Machines vary by brand, so machine levels are rough. Change your bodyweight under Backup.`;
   function goalFor(exId) {
     const base = STD[exId];
     if (!base) return null;
     const scale = Math.pow(cfg().bodyweight / 175, 2 / 3);
     const std = base.map(v => roundLoad(v * scale));
-    const best = allTimeBest(exId), cur = best ? best.v : 0;
+    const best = goalBest(exId), cur = best ? best.v : 0;
     let lvl = -1;
     std.forEach((v, i) => { if (cur >= v) lvl = i; });
     const next = Math.min(lvl + 1, 4);
-    return { std, cur, lvl, next, target: std[next], pct: cur ? Math.min(100, Math.round(cur / std[next] * 100)) : 0 };
+    return { std, cur, best, lvl, next, target: std[next], machine: MACHINE_STD.includes(exId),
+      pct: cur ? Math.min(100, Math.round(cur / std[next] * 100)) : 0 };
   }
   function goalHTML(exId, compact) {
     const g = goalFor(exId);
-    if (!g) return "";
-    const levelTxt = g.lvl < 0 ? "Not ranked yet" : LEVELS[g.lvl];
+    if (!g || !g.best) return "";
+    const now = g.lvl < 0 ? "Below Beginner" : `${LEVELS[g.lvl]} (stronger than ~${LEVEL_PCT[g.lvl]}%)`;
     const bar = `<div class="vbar" style="height:8px"><span class="fill" style="width:${g.pct}%;background:var(--accent)"></span></div>`;
-    if (compact) return `<div class="goal"><div class="goal-top"><span>Goal: <b>${LEVELS[g.next]} · ${fmt(g.target)} lb</b> est. max</span><span class="goal-lvl">${levelTxt}</span></div>${bar}</div>`;
-    return `<div class="goal"><div class="goal-top"><span><b>${fmt(roundLoad(g.cur))}</b> → ${fmt(g.target)} lb</span><span class="goal-lvl">${levelTxt} → ${LEVELS[g.next]}</span></div>${bar}</div>`;
+    const tag = g.machine ? `<span class="goal-tag">Machine · rough guide</span>` : "";
+    return `<div class="goal">
+      <div class="goal-top"><span>Now: <b>${fmt(roundLoad(g.cur))} lb</b> · ${now}</span>${tag}</div>
+      ${bar}
+      <div class="goal-sub">Next: <b>${LEVELS[g.next]} at ${fmt(g.target)} lb</b> est. max · from ${fmt(g.best.x.w)} × ${g.best.x.r} on ${fmtDate(g.best.k)}</div>
+    </div>`;
   }
   const PLATES = [45, 35, 25, 10, 5, 2.5];
   function platesHTML(ex, w) {
@@ -2042,7 +2082,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     }).join("");
     const workCount = work(sets).length;
     const logLabel = sh.edit != null ? (sh.wu ? "Save as warm-up" : "Save as working set") : sh.wu ? "Log warm-up" : `Log set ${workCount + 1}`;
-    const goalCard = goalFor(ex.id) && !(TWO_DB.includes(ex.id) && !cfg().dbPerHand && prev) ? `<div class="card">${goalHTML(ex.id, true)}<div class="hint" style="text-align:left">Strength standards for a ${fmt(cfg().bodyweight)} lb man. Intermediate is a strong 1–2 year target.</div></div>` : "";
+    const goalCard = goalHTML(ex.id, true) && !(TWO_DB.includes(ex.id) && !cfg().dbPerHand && prev) ? `<div class="card"><div class="card-h"><span class="k">Strength goal</span></div>${goalHTML(ex.id, true)}</div>` : "";
     const planEntry = entry && entry.planned;
     const planLine = planEntry ? `<div class="hint" style="text-align:left;margin-top:-4px">Today's plan: <b>${planEntry.sets} sets × ${planEntry.reps} reps</b> · ${esc(planEntry.focus)}</div>` : "";
     return head + `<div class="sheet-body">${hero}${planLine}${lastCard}${goalCard}
@@ -2123,14 +2163,14 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     if (sh.wu) return `Warm-up sets don't count toward your max, volume or PRs.`;
     const m = refMax(), est = e1rm({ w: sh.w, r: sh.r });
     const pctOfMax = m && m.v ? Math.round(sh.w / m.v * 100) : null;
-    return `${fmt(sh.w)} × ${sh.r} ≈ <b>${fmt(roundLoad(est))} lb</b> max${ex.iso ? " per side" : ""}${pctOfMax ? ` · <b>${pctOfMax}%</b> of your max` : ""}${sh.r > 12 ? "<br><small>Estimates get rough above 12 reps.</small>" : ""}`;
+    return `${fmt(sh.w)} × ${sh.r} ≈ <b>${fmt(roundLoad(est))} lb</b> max${ex.iso ? " per side" : ""}${pctOfMax ? ` · <b>${pctOfMax}%</b> of your max` : ""}${sh.r > 10 ? "<br><small>Max estimates get unreliable past 10 reps.</small>" : ""}`;
   }
   function rmChartHTML() {
     const sh = S.sheet, m = refMax();
     if (!m || !(m.v > 0)) return `<div class="hint" style="text-align:left">Set a weight and reps above and this fills in with what you should handle for 1 to 15 reps.</div>`;
     return `<div class="card-h" style="margin-top:8px"><span class="k">${fmt(roundLoad(m.v))} lb max${exById(sh.exId).iso ? " per side" : ""}</span><span class="v">from ${esc(m.src)}</span></div>
       <div class="rm-grid" style="margin-top:8px">${CHART_REPS.map(r => { const w = roundLoad(m.v * pctFor(r) / 100); return `<button class="rm" data-act="use-set" data-w="${w}" data-r="${r}" aria-pressed="${r === sh.r && w === sh.w}"><span class="r">${r} rep${r > 1 ? "s" : ""} <small>${fmt(pctFor(r), 0)}%</small></span><span class="wt">${fmt(w)}</span></button>`; }).join("")}</div>
-      <div class="hint" style="text-align:left">Tap a row to load that weight and rep count. Based on the NSCA % of 1RM chart, rounded to the nearest 5 lb.</div>`;
+      <div class="hint" style="text-align:left">Tap a row to load that weight and rep count. Uses the Brzycki and Epley formulas (the same ones Strength Level uses), rounded to 5 lb. Less reliable past 10 reps.</div>`;
   }
   function refreshLive() {
     const l = $("#live"); if (l) l.innerHTML = liveHTML();
@@ -2356,7 +2396,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
         mutateDay(k, day => {
           list.forEach((x, i) => {
             const existing = day.entries.find(e => e.ex === x.ex);
-            const planned = { day: plan, slot: x.slot, focus: x.focus, sets: x.sets, reps: x.reps };
+            const planned = { day: plan, slot: x.slot, focus: x.focus, sets: x.sets, reps: x.reps, ...(x.first ? { first: true } : {}) };
             if (existing) existing.planned = planned;
             else day.entries.push({ id: uid(), ex: x.ex, t: t0 + i, sets: [], planned });
           });
@@ -2368,7 +2408,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
       case "swap": {
         const k = S.date, e = dayEntries(k).find(x => x.id === el.dataset.id);
         if (!e || !e.planned || hasData(e)) break;
-        const opts = PLANS[e.planned.day].slots[e.planned.slot][3], inDay = new Set(dayEntries(k).map(x => x.ex));
+        const opts = slotOf(e.planned)[3], inDay = new Set(dayEntries(k).map(x => x.ex));
         let i = opts.indexOf(e.ex), nx = e.ex;
         for (let j = 1; j <= opts.length; j++) { const c = opts[(i + j) % opts.length]; if (!inDay.has(c)) { nx = c; break; } }
         if (nx === e.ex) { toast("No other machine for this slot"); break; }
