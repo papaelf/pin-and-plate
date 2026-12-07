@@ -472,6 +472,31 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 .setrow.editing { box-shadow: 0 0 0 2px var(--accent); }
 .sumgrid .stat.hl b { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .toast.pr.on, .setrow.fresh { animation: none; } .primary, .fab, .step-btn { transition: none; } }
+/* Undo, checks, tips, review, bodyweight */
+.toast.on.act { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; }
+.toast-act { color: var(--accent); font-weight: 700; flex: none; padding: 4px 2px; }
+.toast.pr .toast-act { color: var(--accent-ink); text-decoration: underline; }
+.card.check { background: var(--accent-soft); gap: 10px; font-size: 15px; }
+.tip { background: var(--surface); border-radius: 14px; padding: 10px 14px; box-shadow: var(--lift); }
+.tip summary { font-weight: 600; font-size: 15px; cursor: pointer; color: var(--accent); }
+.tip p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; }
+.tip .why { color: var(--muted); font-size: 13px; }
+.tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile .of { font-size: 18px; color: var(--muted); font-weight: 600; }
+.tile.met b { color: var(--m-ready); }
+.review { gap: 4px; }
+.rv-top { font-size: 15px; color: var(--muted); padding-bottom: 4px; }
+.rv-top b { color: var(--ink); }
+.rv-h { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 10px; }
+.rv-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 15px; border-top: 1px solid var(--line); width: 100%; text-align: left; }
+.rv-row .rv-v { color: var(--muted); text-align: right; font-size: 14px; }
+.rv-row .up { color: var(--m-ready); }
+button.rv-row .rv-v { color: var(--accent); }
+.spark { width: 100%; height: 44px; display: block; }
+.spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.bw-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.bw-row input { height: 48px; border-radius: 12px; border: 0; background: var(--surface-2); padding: 0 14px; width: 100%; }
+.bw-row .primary { height: 48px; padding: 0 18px; font-size: 15px; }
 /* Presets + goals */
 .presets { margin-bottom: 10px; }
 .preset-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -528,9 +553,13 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 <div id="toast" class="toast" role="status"></div>
 <input type="file" id="photo-in" accept="image/*" hidden>
 
+<script src="logic.js"></script>
 <script>
 (() => {
   "use strict";
+  // Workout math, presets, goals and data migrations live in logic.js (tested in tests/logic.test.js).
+  const { keyOf, dateOf, addDays, mondayOf, fmt, work, hasData, repFactor, pctFor, e1rm, bestMax, roundLoad,
+    PLANS, slotOf, planExercises, LEVELS, LEVEL_PCT, STD, MACHINE_STD, TWO_DB } = PP;
 
   // ---------- Equipment catalog, laid out the way a Planet Fitness floor is ----------
   // cat = where it lives on the floor (and the picker), part = body part it trains, group = push/pull/legs day.
@@ -738,65 +767,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
   const BODY_BASE = '<circle class="bd" cx="100" cy="32" r="19"/><rect class="bd" x="91" y="48" width="18" height="14" rx="5"/>';
   const BODY_BASE_HALF = '<circle class="bd" cx="45" cy="205" r="6"/><ellipse class="bd" cx="80" cy="303" rx="8" ry="6"/><path class="bd" d="M74 376L87 376L89 386L70 386Z"/>';
 
-  // ---------- Presets: each slot targets one muscle (or head); the machine rotates every week ----------
-  const PLANS = {
-    // [focus, sets, reps, machine options, do-first]
-    push: { label: "Push", sub: "Chest, shoulders, triceps", slots: [
-      ["Chest · middle (flat press)", 4, "6–10", ["chest-press", "smith-bench", "db-bench", "hs-chest", "plate-bench"], 1],
-      ["Chest · upper (incline press)", 3, "8–12", ["smith-incline", "db-incline", "incline-press-m", "hs-incline", "cable-incline-press"], 1],
-      ["Front delts (shoulder press)", 3, "8–12", ["shoulder-press", "db-ohp", "hs-shoulder", "smith-ohp", "cable-shoulder-press"]],
-      ["Chest · stretch (fly)", 3, "10–15", ["pec-deck", "cable-fly", "cable-fly-low", "db-fly"]],
-      ["Side delts (lateral raise)", 3, "12–15", ["lat-raise-m", "cable-lat-raise", "lat-raise"]],
-      ["Triceps · long head (overhead)", 3, "10–12", ["overhead-tri", "db-overhead-tri"]],
-      ["Triceps · lateral & medial heads", 2, "10–12", ["tri-pushdown", "seated-dip", "tri-ext", "dips"]],
-    ] },
-    pull: { label: "Pull", sub: "Back, rear delts, biceps", slots: [
-      ["Lats (vertical pull)", 4, "6–10", ["lat-pulldown", "cable-lat", "hs-pulldown", "assist-pullup", "plate-pulldown"], 1],
-      ["Mid back (row)", 4, "8–12", ["seated-row", "cable-row", "hs-row", "plate-row", "db-row"], 1],
-      ["Rear delts", 3, "12–15", ["rear-delt", "face-pull"]],
-      ["Lats · stretch (straight arm)", 2, "12–15", ["straight-arm", "shoulder-extension"]],
-      ["Biceps · long head (arm behind you)", 2, "10–12", ["incline-db-curl", "bayesian-curl"]],
-      ["Biceps · short head (arm in front)", 2, "10–12", ["preacher-curl", "bicep-curl"]],
-      ["Brachialis & forearms (neutral grip)", 2, "10–12", ["hammer-curl", "rope-hammer-curl"]],
-    ] },
-    legs: { label: "Legs", sub: "Quads, hamstrings, glutes, calves, core", slots: [
-      ["Quads & glutes (squat or press)", 4, "6–10", ["smith-squat", "leg-press", "hack-squat", "hs-legpress", "plate-leg-press"], 1],
-      ["Hamstrings & glutes · hip hinge", 3, "8–10", ["smith-rdl", "db-rdl", "back-ext"], 1],
-      ["Hamstrings · knee (seated curl)", 3, "10–12", ["leg-curl", "lying-leg-curl", "leg-curl"]],
-      ["Quads · rectus femoris (extension)", 3, "10–15", ["leg-ext"]],
-      ["Glutes", 3, "8–12", ["hip-thrust-m", "smith-hip-thrust", "glute-machine", "cable-kickback"]],
-      ["Calves", 3, "10–15", ["calf-raise", "smith-calf"]],
-      ["Hips (outer or inner)", 2, "12–15", ["abductor", "adductor"]],
-      ["Core", 2, "10–15", ["ab-crunch", "cybex-ab", "cable-crunch", "roman-ab", "leg-raise", "torso-rot", "ab-machine", "cable-woodchop"]],
-    ] },
-  };
-  // A planned exercise's slot, found by its focus so plans saved before a reorder still match.
-  const slotOf = pl => PLANS[pl.day] && (PLANS[pl.day].slots.find(x => x[0] === pl.focus) || PLANS[pl.day].slots[pl.slot]);
-  // Which week we're in: changes every Monday, so each slot shows a different machine each week.
-  const weekNo = k => Math.floor((dateOf(mondayOf(k)).getTime() / 864e5 + 3) / 7);
-  function planExercises(plan, k) {
-    const used = new Set(), wk = weekNo(k);
-    return PLANS[plan].slots.map(([focus, sets, reps, opts, first], i) => {
-      let ex = opts[(wk + i) % opts.length];
-      for (let j = 1; used.has(ex) && j < opts.length; j++) ex = opts[(wk + i + j) % opts.length];
-      used.add(ex);
-      return { ex, focus, sets, reps, slot: i, first: !!first };
-    });
-  }
-
-  // ---------- 1RM math: the formulas Strength Level uses (Brzycki under 8 reps, Epley over 10, blended for 8-10) ----------
-  // Estimates get unreliable past ~10 reps (LeSuer 1997, Reynolds 2006), so goals only use sets of 10 or fewer.
-  const repFactor = r => {
-    if (r <= 1) return 1;
-    const b = 36 / (37 - Math.min(r, 36)), e = 1 + r / 30;
-    if (r < 8) return b;
-    if (r > 10) return e;
-    const t = (r - 8) / 2;
-    return b * (1 - t) + e * t;
-  };
-  const pctFor = r => 100 / repFactor(r);
   const CHART_REPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
-  const roundLoad = w => w >= 40 ? Math.round(w / 5) * 5 : Math.round(w / 2.5) * 2.5;
 
   // ---------- Machine drawings (original line art, one per machine type) ----------
   const GND = '<path class="g" d="M8 82H112"/>';
@@ -867,7 +838,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 
   // ---------- State ----------
   const S = {
-    days: {}, custom: [], notes: {}, favs: null, photos: {}, equip: "any",
+    days: {}, custom: [], notes: {}, favs: null, photos: {}, bw: [], equip: "any",
     tab: "today", date: null, mode: "boot", loaded: false, stale: false,
     sheet: null, filter: "fav", q: "", progEx: null, progMetric: null, chartSel: null,
   };
@@ -879,23 +850,16 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const clone = o => JSON.parse(JSON.stringify(o));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const dateOf = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
   const todayKey = () => keyOf(new Date());
-  const addDays = (k, n) => { const d = dateOf(k); d.setDate(d.getDate() + n); return keyOf(d); };
-  const mondayOf = k => { const d = dateOf(k); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return keyOf(d); };
   const fmtDate = (k, opts = { month: "short", day: "numeric" }) => dateOf(k).toLocaleDateString("en-US", opts);
-  const fmt = (n, dp = 1) => { if (n == null || !isFinite(n)) return "–"; if (Math.abs(n) >= 100) return Math.round(n).toLocaleString("en-US"); const p = 10 ** dp; return String(Math.round(n * p) / p); };
   const numOr = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : null; };
   const favs = () => S.favs || DEFAULT_FAVS;
   const allEx = () => CATALOG.concat(S.custom.map(e => ({ cat: "custom", ...e })));
   const exById = id => allEx().find(e => e.id === id) || { id, name: id, group: "core", muscle: "", kind: "lift" };
   const dayEntries = k => (S.days[k] && S.days[k].entries) || [];
   const isCardio = ex => ex.kind !== "lift";
-  const CFG_DEFAULT = { reps: "8-12", suggest: true, smithBar: 15, weekGoal: 3, wake: true, bodyweight: 175, dbPerHand: false };
+  const CFG_DEFAULT = { reps: "8-12", suggest: true, smithBar: 15, weekGoal: 3, wake: true, bodyweight: 175, dbPerHand: false, cardioGoal: 60 };
   const cfg = () => ({ ...CFG_DEFAULT, ...(S.cfg || {}) });
-  const work = sets => (sets || []).filter(s => !s.wu);
-  const hasData = e => (e.sets && e.sets.length) || e.c;
   const artHTML = ex => { const id = S.photos[ex.id]; return `<span class="art">${id && photoURLs[id] ? `<img src="${photoURLs[id]}" alt="Your photo of ${esc(ex.name)}" loading="lazy" data-art="${defaultArt(ex)}">` : artSVG(defaultArt(ex))}</span>`; };
 
   const ICON = {
@@ -943,8 +907,8 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     else if (path === "meta/prefs") applyPrefs(data);
   }
   const saveDay = (k, day) => saveDoc("days/" + k, day);
-  const savePrefs = () => saveDoc("meta/prefs", { custom: S.custom, notes: S.notes, favs: favs(), photos: S.photos, cfg: S.cfg || {} });
-  function applyPrefs(v) { S.custom = v.custom || []; S.notes = v.notes || {}; S.favs = v.favs || null; S.photos = v.photos || {}; S.cfg = v.cfg || {}; }
+  const savePrefs = () => saveDoc("meta/prefs", { custom: S.custom, notes: S.notes, favs: favs(), photos: S.photos, cfg: S.cfg || {}, bw: S.bw || [] });
+  function applyPrefs(v) { S.custom = v.custom || []; S.notes = v.notes || {}; S.favs = v.favs || null; S.photos = v.photos || {}; S.cfg = v.cfg || {}; S.bw = v.bw || []; }
 
   async function connect() {
     try {
@@ -1205,19 +1169,91 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
       </div>`;
   }
 
+  // ---------- How-to tips (short cues, mostly for the preset exercises) ----------
+  const TIPS = {
+    "chest-press": "Seat so the handles line up with mid-chest. Press without slamming into lockout, and lower slowly until your hands are just in front of your chest.",
+    "smith-bench": "Set the bench so the bar lands on your lower chest. Shoulder blades pinched back, feet flat. Touch your chest lightly; don't bounce.",
+    "db-bench": "Start with the dumbbells over your shoulders. Lower until your elbows are just below the bench, wrists stacked over elbows.",
+    "hs-chest": "Each arm has its own stack, so push both evenly. The weight you log is per side.",
+    "plate-bench": "Set the seat so the handles start at mid-chest. Control the lowering; the stretch is where most of the growth happens.",
+    "smith-incline": "Bench at about 30°. The bar touches your upper chest just below the collarbone.",
+    "db-incline": "Bench at about 30°. Higher than that and your shoulders take over. Lower the dumbbells to upper-chest level.",
+    "incline-press-m": "Seat low enough that you press up and slightly back. Keep your shoulder blades against the pad.",
+    "hs-incline": "Weight is per side. Press up and in, and don't let your shoulders roll forward at the top.",
+    "cable-incline-press": "Pulleys low, step forward, and press up toward eye level.",
+    "shoulder-press": "Handles start at about chin height. Press straight up and keep your back on the pad.",
+    "db-ohp": "Sit upright with the dumbbells at ear height. Press until your arms are nearly straight overhead.",
+    "hs-shoulder": "Weight is per side. Don't arch your lower back off the pad to finish a rep.",
+    "smith-ohp": "Put the bench under the bar so it travels just in front of your face.",
+    "cable-shoulder-press": "Pulleys low, face away from the stack, and press up without leaning back.",
+    "pec-deck": "Elbows slightly bent at chest height. Bring the handles together like a hug, then open until you feel a stretch.",
+    "cable-fly": "Pulleys at shoulder height, slight bend in the elbows. Sweep your hands together in front of your chest.",
+    "cable-fly-low": "Pulleys at the bottom. Sweep up and in to chin height to hit the upper chest.",
+    "db-fly": "Elbows soft and fixed. Lower out wide until you feel a chest stretch, then hug back up.",
+    "lat-raise-m": "Pads on the outside of your arms. Raise to shoulder height, leading with your elbows.",
+    "cable-lat-raise": "Cable at the bottom, running across your body. Raise to shoulder height and lower slowly.",
+    "lat-raise": "Lean forward slightly and raise the dumbbells out to shoulder height. Light weight, no swinging.",
+    "overhead-tri": "Face away from the cable with the rope behind your head. Elbows point up; straighten your arms fully. The overhead stretch is what targets the long head.",
+    "db-overhead-tri": "Hold one dumbbell in both hands behind your head. Elbows point up and stay close; straighten fully.",
+    "tri-pushdown": "Elbows pinned at your sides. Push down until your arms are straight, then let it come back to chest height.",
+    "seated-dip": "Sit tall and push the handles down until your arms are straight. Keep your elbows tucked.",
+    "tri-ext": "Line your elbows up with the machine's pivot. Only your forearms move.",
+    "dips": "More counterweight makes it easier. Lean slightly forward and lower until your upper arms are about level.",
+    "lat-pulldown": "Thighs under the pad, grip a bit wider than your shoulders. Pull the bar to your upper chest by driving your elbows down.",
+    "cable-lat": "Pull to your upper chest with your chest up, without leaning far back.",
+    "hs-pulldown": "Weight is per side. Pull your elbows down toward your hips; one arm at a time works too.",
+    "assist-pullup": "More counterweight makes it easier. Lower to a full stretch, then pull your chest toward the bar.",
+    "plate-pulldown": "Lead with your elbows and pause briefly at the bottom.",
+    "seated-row": "Chest against the pad. Pull the handles to your stomach, squeeze your shoulder blades, then let them stretch forward.",
+    "cable-row": "Sit tall with a slight knee bend. Pull to your stomach without rocking your torso.",
+    "hs-row": "Weight is per side. Pull your elbows back past your body and squeeze.",
+    "plate-row": "Chest on the pad. Reach forward for a full stretch before each pull.",
+    "db-row": "One hand and knee on the bench. Pull the dumbbell toward your hip, not your shoulder.",
+    "rear-delt": "Face the pad with your arms nearly straight. Open your arms back and out to shoulder height. Light and slow.",
+    "face-pull": "Rope at face height. Pull toward your forehead with elbows high, hands ending beside your ears.",
+    "straight-arm": "Arms nearly straight, hinge forward a little. Sweep the bar or rope down to your thighs using your back, not your triceps.",
+    "shoulder-extension": "Arms nearly straight, pull the cable down and back past your hips. Keep it light and controlled.",
+    "incline-db-curl": "Bench at about 45°, arms hanging straight down behind your body. Curl without letting your elbows drift forward. This stretched position targets the long head.",
+    "bayesian-curl": "Face away from a low cable so your arm starts behind you. Curl forward without moving your elbow. Targets the long head.",
+    "preacher-curl": "Armpit snug on the pad. Lower until your arm is nearly straight, and don't let the weight drop.",
+    "bicep-curl": "Elbows on the pad, lined up with the pivot. Full stretch at the bottom, squeeze at the top.",
+    "hammer-curl": "Palms face each other the whole time, elbows at your sides. Works the brachialis and forearms.",
+    "rope-hammer-curl": "Low cable with a rope, palms facing in. Curl up without swinging.",
+    "smith-squat": "Feet shoulder width, slightly in front of the bar. Sit down until your thighs are at least parallel, knees tracking over your toes.",
+    "leg-press": "Feet shoulder width in the middle of the plate. Lower until your knees reach about 90°, without your lower back peeling off the seat.",
+    "hack-squat": "Shoulders under the pads, feet mid-platform. Go as deep as you can with your heels down.",
+    "hs-legpress": "Weight is per side. Lower under control and don't lock your knees hard at the top.",
+    "plate-leg-press": "Feet shoulder width mid-sled. Lower until your knees come toward your chest without your hips curling up.",
+    "smith-rdl": "Soft knees. Push your hips back and slide the bar down your thighs until you feel a hamstring stretch. Back stays flat.",
+    "db-rdl": "Dumbbells close to your legs. Hips back, flat back, stop when your hamstrings are stretched.",
+    "back-ext": "Pad at your hip crease. Lower with a flat back and rise until your body is in a straight line.",
+    "leg-curl": "Knees lined up with the pivot, pad just above your heels. Curl fully and control the return. Seated curls built more hamstring than lying ones in research.",
+    "lying-leg-curl": "Hips pressed into the pad. Curl toward your glutes without lifting your hips.",
+    "leg-ext": "Knees at the pivot, pad on your lower shins. Straighten fully and pause. Leaning back slightly stretches the rectus femoris.",
+    "hip-thrust-m": "Upper back on the pad, feet flat. Drive your hips up until your body is straight, squeeze your glutes, chin tucked.",
+    "smith-hip-thrust": "Shoulders on a bench, bar padded on your hips. Push through your heels until your hips are level.",
+    "glute-machine": "Push back through your heel and squeeze your glute. Don't arch your lower back.",
+    "cable-kickback": "Ankle strap on, slight forward lean. Kick straight back and squeeze.",
+    "calf-raise": "Balls of your feet on the edge. Lower into a deep stretch, pause, then rise as high as you can.",
+    "smith-calf": "Stand on a plate or step. Full stretch at the bottom, full squeeze at the top.",
+    "abductor": "Push your knees out against the pads and control them back in. Sit tall.",
+    "adductor": "Squeeze your knees together against the pads, then return slowly to a comfortable stretch.",
+    "ab-crunch": "Curl your ribs toward your hips. Think about shortening your stomach, not pulling with your arms.",
+    "cybex-ab": "Chest on the pad. Crunch down by rounding your upper back.",
+    "cable-crunch": "Kneel facing the cable with the rope by your head. Curl down by rounding your back; your hips stay still.",
+    "roman-ab": "Feet hooked. Lean back with control and curl back up.",
+    "leg-raise": "Back on the pad. Raise your knees or legs without swinging, and curl your hips up at the top.",
+    "torso-rot": "Rotate from your waist with your hips still. Slow in both directions.",
+    "ab-machine": "Crunch down with your abs and keep the movement smooth.",
+    "cable-woodchop": "Cable high. Rotate and pull diagonally across your body to the opposite hip.",
+  };
+
   // ---------- One-time tidy-ups ----------
-  const CUSTOM_TO_CATALOG = [
-    [/preacher/i, "preacher-curl"], [/rope.*curl|pin curl/i, "rope-hammer-curl"], [/cable.*incline|incline.*cable/i, "cable-incline-press"],
-    [/military.*cable|cable.*(military|shoulder press)/i, "cable-shoulder-press"], [/shoulder ext/i, "shoulder-extension"],
-    [/(tricep|triceps).*overhead.*(db|dumb)|overhead.*(db|dumb).*tricep/i, "db-overhead-tri"],
-  ];
   function migrateCustoms() {
-    const moves = {};
-    S.custom.forEach(c => { const hit = CUSTOM_TO_CATALOG.find(([re]) => re.test(c.name)); if (hit) moves[c.id] = hit[1]; });
+    const moves = PP.customMoves(S.custom);
     if (!Object.keys(moves).length) return false;
-    Object.keys(S.days).forEach(k => {
-      if (dayEntries(k).some(e => moves[e.ex])) mutateDay(k, day => { day.entries.forEach(e => { if (moves[e.ex]) e.ex = moves[e.ex]; }); });
-    });
+    const days = clone(S.days);
+    PP.applyMoves(days, moves).forEach(k => saveDay(k, days[k]));
     S.custom = S.custom.filter(c => !moves[c.id]);
     S.favs = favs().map(id => moves[id] || id).filter((id, i, a) => a.indexOf(id) === i);
     for (const [from, to] of Object.entries(moves)) {
@@ -1228,18 +1264,14 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     savePrefs();
     return true;
   }
-  // Dumbbell exercises where both hands hold a dumbbell (logged per dumbbell from now on)
-  const TWO_DB = ["db-bench", "db-incline", "db-fly", "db-ohp", "lat-raise", "db-curl", "hammer-curl", "db-shrug", "db-rdl", "db-lunge", "incline-db-curl"];
   function combinedDbSets() {
     let n = 0;
     Object.keys(S.days).forEach(k => dayEntries(k).forEach(e => { if (TWO_DB.includes(e.ex) && e.sets) n += e.sets.length; }));
     return n;
   }
   function convertDbToPerHand() {
-    Object.keys(S.days).forEach(k => {
-      if (dayEntries(k).some(e => TWO_DB.includes(e.ex) && e.sets && e.sets.length))
-        mutateDay(k, day => day.entries.forEach(e => { if (TWO_DB.includes(e.ex) && e.sets) e.sets = e.sets.map(x => ({ ...x, w: Math.round(x.w / 2 * 2) / 2 })); }));
-    });
+    const days = clone(S.days);
+    PP.halveDumbbells(days).forEach(k => saveDay(k, days[k]));
     S.cfg = { ...(S.cfg || {}), dbPerHand: true };
     savePrefs();
   }
@@ -1296,15 +1328,8 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     }
     let n = 0;
     for (const [k, day] of Object.entries(data.days)) { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && day && Array.isArray(day.entries)) { saveDay(k, day); n++; } }
-    const p = data.prefs || {};
-    const merged = { ...S.photos };
-    Object.entries(p.photos || {}).forEach(([ex, id]) => { if (idMap[id]) merged[ex] = idMap[id]; });
-    const customIds = new Set(S.custom.map(e => e.id));
-    S.custom = S.custom.concat((p.custom || []).filter(e => e && e.id && !customIds.has(e.id)));
-    S.notes = { ...S.notes, ...(p.notes || {}) };
-    if (Array.isArray(p.favs)) S.favs = p.favs;
-    if (p.cfg && typeof p.cfg === "object") S.cfg = { ...(S.cfg || {}), ...p.cfg };
-    S.photos = merged;
+    const m = PP.mergePrefs({ custom: S.custom, notes: S.notes, favs: S.favs, photos: S.photos, cfg: S.cfg, bw: S.bw }, data.prefs || {}, idMap);
+    Object.assign(S, m);
     savePrefs();
     migrateCustoms();
     toast(`Restored ${n} workout day${n === 1 ? "" : "s"}`);
@@ -1328,8 +1353,6 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     return null;
   }
   const topSet = sets => work(sets).reduce((b, s) => (!b || s.w > b.w || (s.w === b.w && s.r > b.r)) ? s : b, null);
-  const e1rm = s => s.w * 100 / pctFor(s.r);
-  const bestMax = sets => work(sets).reduce((m, s) => Math.max(m, e1rm(s)), 0);
   function setsText(all) {
     const sets = work(all), wu = all.length - sets.length, tail = wu ? ` (+${wu} warm-up)` : "";
     if (!sets.length) return wu ? `${wu} warm-up set${wu > 1 ? "s" : ""}` : "";
@@ -1525,23 +1548,28 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 
   function viewProgress() {
     const tk = todayKey(), wk = mondayOf(tk);
-    let days = 0, sets = 0;
+    let days = 0, sets = 0, cardio = 0;
     for (let i = 0; i < 7; i++) {
       const es = dayEntries(addDays(wk, i)).filter(hasData);
       if (es.length) days++;
-      es.forEach(e => { sets += work(e.sets).length; });
+      es.forEach(e => { sets += work(e.sets).length; if (e.c && e.c.min) cardio += e.c.min; });
     }
+    const cg = cfg().cardioGoal;
     const goal = cfg().weekGoal;
     // Streak: weeks in a row that hit the goal (this week counts once it's met).
     const daysIn = mon => { let n = 0; for (let i = 0; i < 7; i++) if (dayEntries(addDays(mon, i)).some(hasData)) n++; return n; };
     let streak = 0, wkCur = days >= goal ? wk : addDays(wk, -7);
     while (daysIn(wkCur) >= goal && streak < 520) { streak++; wkCur = addDays(wkCur, -7); }
     let html = `<div class="section-h">This week</div>
-      <div class="tiles">
-        <div class="tile"><b>${days}<span style="font-size:18px;color:var(--muted)">/${goal}</span></b><span>Gym days</span></div>
+      <div class="tiles two">
+        <div class="tile"><b>${days}<span class="of">/${goal}</span></b><span>Gym days</span></div>
         <div class="tile"><b>${streak}</b><span>Week streak</span></div>
         <div class="tile"><b>${sets}</b><span>Sets</span></div>
-      </div>`;
+        <div class="tile${cg && cardio >= cg ? " met" : ""}"><b>${fmt(cardio, 0)}${cg ? `<span class="of">/${cg}</span>` : ""}</b><span>Cardio minutes</span></div>
+      </div>
+      ${monthReviewHTML()}`;
+
+    html += bodyweightHTML();
 
     // Strength goals for the big lifts you've done
     const goalRows = Object.keys(STD).filter(id => goalBest(id) && !(TWO_DB.includes(id) && !cfg().dbPerHand))
@@ -1740,69 +1768,51 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     return r;
   }
   const repRange = () => { const [lo, hi] = cfg().reps.split("-").map(Number); return { lo, hi }; };
-  const planRange = e => { if (!e || !e.planned) return null; const [lo, hi] = e.planned.reps.split("–").map(Number); return { lo, hi }; };
-  const loadStep = (ex, w) => ex.cat === "free" ? 5 : w < 40 ? 2.5 : 5;
-  // Double progression (as Alpha Progression does it): add reps inside the range, then add weight and drop to the bottom.
-  function nextStep(ex, prev, range) {
-    if (!prev || !prev.e.sets) return null;
-    const ws = work(prev.e.sets);
-    if (!ws.length) return null;
-    const { lo, hi } = range || repRange();
-    if (ex.assist) {
-      const a = Math.min(...ws.map(x => x.w)), at = ws.filter(x => x.w === a), minR = Math.min(...at.map(x => x.r));
-      if (minR >= hi && a > 0) return { w: Math.max(0, a - 5), r: lo, why: `You hit ${hi}+ reps on every set. Take 5 lb less assist.` };
-      return { w: a, r: Math.max(lo, Math.min(hi, minR + 1)), why: `Same assist, one more rep. Drop the assist once you hit ${hi}.` };
-    }
-    const top = Math.max(...ws.map(x => x.w));
-    if (!(top > 0)) return null;
-    const minR = Math.min(...ws.filter(x => x.w === top).map(x => x.r));
-    if (minR >= hi) return { w: top + loadStep(ex, top), r: lo, why: `You hit ${hi}+ reps on every set at ${fmt(top)}. Go up.` };
-    if (minR < lo) return { w: top, r: lo, why: `Same weight. Build back up to ${lo} reps.` };
-    return { w: top, r: Math.min(hi, minR + 1), why: `Same weight, one more rep. Go up once you hit ${hi}.` };
-  }
-  // 1-rep max standards for a 175 lb man: averages of the 170 and 180 lb male rows on strengthlevel.com.
-  // Strength Level builds these from lifts its users log (about 46 million results). The five levels are
-  // percentiles of those users: Beginner 5th, Novice 20th, Intermediate 50th, Advanced 80th, Elite 95th.
-  // Dumbbells are per hand. Smith machine and sled leg press count added plates only (Strength Level's rule).
-  const LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"];
-  const LEVEL_PCT = [5, 20, 50, 80, 95];
-  const STD = {
-    "smith-bench": [116, 158, 207, 264, 325], "smith-squat": [125, 184, 259, 347, 442],
-    "db-bench": [42, 62, 87, 117, 149], "db-incline": [47, 64, 86, 110, 136], "db-curl": [18, 31, 48, 70, 94],
-    "chest-press": [85, 134, 196, 269, 350], "lat-pulldown": [103, 140, 186, 237, 292],
-    "cable-row": [103, 143, 191, 246, 306], "shoulder-press": [64, 108, 167, 239, 318],
-    "plate-leg-press": [237, 355, 503, 677, 867], "leg-ext": [105, 159, 227, 308, 397],
-    "leg-curl": [85, 128, 182, 246, 315], "tri-pushdown": [47, 80, 123, 176, 234],
-  };
-  STD["cable-lat"] = STD["lat-pulldown"];
-  // Machines differ by brand (leverage, cams, stack labels), so these levels are only a rough guide.
-  const MACHINE_STD = ["chest-press", "lat-pulldown", "cable-lat", "cable-row", "shoulder-press", "plate-leg-press", "leg-ext", "leg-curl", "tri-pushdown"];
-  // Best estimated max for goals: working sets of 10 reps or fewer; Smith counts plates only.
-  function goalBest(exId) {
-    const bar = exById(exId).cat === "smith" ? cfg().smithBar : 0;
-    let best = null;
-    Object.keys(S.days).forEach(k => dayEntries(k).forEach(e => {
-      if (e.ex !== exId) return;
-      work(e.sets).forEach(x => {
-        if (x.r > 10 || !(x.w > bar)) return;
-        const v = (x.w - bar) * repFactor(x.r);
-        if (!best || v > best.v) best = { v, k, x };
-      });
-    }));
-    return best;
-  }
+  const planRange = e => PP.rangeOfPlan(e && e.planned);
+  const nextStep = (ex, prev, range) => prev ? PP.nextStep(ex, prev.e.sets, range || repRange()) : null;
+  const goalBest = exId => PP.goalBestFrom(S.days, exId, exById(exId).cat === "smith" ? cfg().smithBar : 0);
   const GOAL_NOTE = () => `Levels compare your best estimated max (sets of 10 reps or fewer) with strengthlevel.com's data for ${fmt(cfg().bodyweight)} lb men. It's built from lifts its users log, so "Intermediate" means stronger than about half of people who track their lifts there, a group that skews stronger than most gym-goers. Machines vary by brand, so machine levels are rough. Change your bodyweight under Backup.`;
+  function monthReviewHTML() {
+    const r = PP.monthReview(S.days, todayKey(), mapFor, MUSCLES);
+    if (!r.workouts) return "";
+    const nm = id => esc(exById(id).name);
+    const block = (title, rows) => rows.length ? `<div class="rv-h">${title}</div>${rows.join("")}` : "";
+    const row = (l, rgt, act) => `<${act ? `button data-act="goto" data-date="${act}"` : "div"} class="rv-row"><span>${l}</span><span class="rv-v">${rgt}</span></${act ? "button" : "div"}>`;
+    return `<div class="section-h">Last 4 weeks</div><div class="card review">
+      <div class="rv-top"><b>${r.workouts}</b> workouts · <b>${r.sets}</b> sets · <b>${fmt(r.cardioMin, 0)}</b> cardio min</div>
+      ${block("Biggest gains", r.gains.slice(0, 4).map(g => row(nm(g.ex), `${fmt(roundLoad(g.from))} → ${fmt(roundLoad(g.to))} <b class="up">+${Math.round(g.pct * 100)}%</b>`)))}
+      ${block("Stalled", r.stalls.slice(0, 3).map(x => row(nm(x.ex), `no gain in ${x.sessions} sessions`)))}
+      ${block("Under 10 sets a week", r.lowMuscles.slice(0, 6).map(m => row(MUSCLES[m.m][0], `${fmt(m.perWeek)} / week`)))}
+      ${block("Weaker when done late", r.orderDrops.slice(0, 3).map(d => row(nm(d.ex), `${Math.round(d.drop * 100)}% weaker as your 4th+ exercise. Do it first.`)))}
+      ${block("Entries that look off", r.outliers.slice(0, 5).map(o => row(`${nm(o.ex)} · ${fmtDate(o.k)}`, `${fmt(o.w)} lb vs ${fmt(o.around[0])} and ${fmt(o.around[1])} around it`, o.k)))}
+      ${r.outliers.length ? `<div class="hint" style="text-align:left">Tap an entry to open that day and fix it, or ignore it if it was a different machine.</div>` : ""}
+    </div>`;
+  }
+  function bodyweightHTML() {
+    const list = S.bw || [], last = list[list.length - 1];
+    let spark = "";
+    const pts = list.slice(-20);
+    if (pts.length > 1) {
+      const lo = Math.min(...pts.map(x => x.w)), hi = Math.max(...pts.map(x => x.w)), span = hi - lo || 1;
+      const xy = pts.map((x, i) => `${(i / (pts.length - 1) * 300).toFixed(1)},${(36 - (x.w - lo) / span * 32).toFixed(1)}`).join(" ");
+      spark = `<svg class="spark" viewBox="-2 0 304 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${xy}"/></svg><div class="hint" style="text-align:left">${fmt(lo)}–${fmt(hi)} lb over ${pts.length} weigh-ins</div>`;
+    }
+    return `<div class="section-h">Bodyweight</div><div class="card">
+      <div class="card-h"><span class="k">${last ? `${fmt(last.w)} lb · ${fmtDate(last.k)}` : "Not logged yet"}</span><span class="v">Goals use your latest weight</span></div>
+      ${spark}
+      <div class="bw-row"><input id="bw-in" type="text" inputmode="decimal" placeholder="${fmt(cfg().bodyweight)}" aria-label="Today's bodyweight in pounds" autocomplete="off"><button class="primary" data-act="bw-log">Log weight</button></div>
+    </div>`;
+  }
+  function logBodyweight(v) {
+    S.bw = PP.mergeBw(S.bw || [], [{ k: todayKey(), w: v }]);
+    S.cfg = { ...(S.cfg || {}), bodyweight: S.bw[S.bw.length - 1].w };
+    savePrefs();
+  }
   function goalFor(exId) {
     const base = STD[exId];
     if (!base) return null;
-    const scale = Math.pow(cfg().bodyweight / 175, 2 / 3);
-    const std = base.map(v => roundLoad(v * scale));
-    const best = goalBest(exId), cur = best ? best.v : 0;
-    let lvl = -1;
-    std.forEach((v, i) => { if (cur >= v) lvl = i; });
-    const next = Math.min(lvl + 1, 4);
-    return { std, cur, best, lvl, next, target: std[next], machine: MACHINE_STD.includes(exId),
-      pct: cur ? Math.min(100, Math.round(cur / std[next] * 100)) : 0 };
+    const std = PP.scaleStd(base, cfg().bodyweight), best = goalBest(exId), cur = best ? best.v : 0;
+    return { std, cur, best, machine: MACHINE_STD.includes(exId), ...PP.levelOf(std, cur) };
   }
   function goalHTML(exId, compact) {
     const g = goalFor(exId);
@@ -1942,6 +1952,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
           ${setSeg("Rep range for next-step suggestions", "reps", [["6-10", "6–10"], ["8-12", "8–12"], ["10-15", "10–15"]])}
           ${setSeg("Next-step suggestions", "suggest", [[true, "On"], [false, "Off"]])}
           ${setSeg("Weekly goal (gym days)", "weekGoal", [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}
+          ${setSeg("Weekly cardio goal (minutes)", "cardioGoal", [[0, "Off"], [30, "30"], [60, "60"], [90, "90"], [120, "120"]])}
           ${setSeg("Keep screen on while logging", "wake", [[true, "On"], [false, "Off"]])}
           <label class="setting"><span>Your bodyweight (lb), for strength goals</span><input id="cfg-bw" type="text" inputmode="decimal" value="${fmt(cfg().bodyweight)}" autocomplete="off"></label>
           ${!cfg().dbPerHand && combinedDbSets() ? `<button class="primary" data-act="db-convert" style="background:var(--surface-2);color:var(--ink)">Convert old dumbbell entries to per dumbbell</button>` : ""}
@@ -2066,6 +2077,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
       lastCard = `<div class="card"><div class="card-h"><span class="k">Last time</span><span class="v">${agoText(prev.k, sh.date)}</span></div>
         <div class="chips">${prev.e.sets.map(x => `<button class="setchip${x.wu ? " wu" : ""}" data-act="use-set" data-w="${x.w}" data-r="${x.r}" data-wu="${x.wu ? 1 : 0}"><small>${x.wu ? "W" : ++n}</small>${fmt(x.w)} × ${x.r}</button>`).join("")}</div>
         ${ex.assist || !top ? "" : `<div class="maxline"><b>${fmt(roundLoad(pm))}</b><span>lb${ex.iso ? " per side" : ""} est. max, from ${fmt(top.w)} × ${top.r} (${fmt(pctFor(top.r), 0)}% of max)</span></div>`}
+        ${!work(sets).length && wsPrev.length ? `<button class="primary" data-act="log-all" style="background:var(--surface-2);color:var(--ink);height:46px;font-size:15px">Log all ${wsPrev.length} sets like last time</button>` : ""}
         ${!ex.assist && best && best.k !== prev.k && best.v > pm ? `<div class="hint" style="text-align:left">All-time best: ${fmt(roundLoad(best.v))} lb est. max on ${fmtDate(best.k)}</div>` : ""}
         ${ns ? `<div class="next"><div><span class="lbl2">Next step</span><b>${fmt(ns.w)} × ${ns.r}</b><span class="why">${esc(ns.why)}</span></div><button data-act="use-set" data-w="${ns.w}" data-r="${ns.r}" data-wu="0">Use</button></div>` : ""}
       </div>`;
@@ -2084,8 +2096,9 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
     const logLabel = sh.edit != null ? (sh.wu ? "Save as warm-up" : "Save as working set") : sh.wu ? "Log warm-up" : `Log set ${workCount + 1}`;
     const goalCard = goalHTML(ex.id, true) && !(TWO_DB.includes(ex.id) && !cfg().dbPerHand && prev) ? `<div class="card"><div class="card-h"><span class="k">Strength goal</span></div>${goalHTML(ex.id, true)}</div>` : "";
     const planEntry = entry && entry.planned;
+    const tip = TIPS[ex.id] ? `<details class="tip"${planEntry && !prev ? " open" : ""}><summary>How to do it</summary><p>${esc(TIPS[ex.id])}</p>${planEntry ? `<p class="why">In your plan for: <b>${esc(planEntry.focus)}</b></p>` : ""}</details>` : "";
     const planLine = planEntry ? `<div class="hint" style="text-align:left;margin-top:-4px">Today's plan: <b>${planEntry.sets} sets × ${planEntry.reps} reps</b> · ${esc(planEntry.focus)}</div>` : "";
-    return head + `<div class="sheet-body">${hero}${planLine}${lastCard}${goalCard}
+    return head + `<div class="sheet-body">${hero}${planLine}${tip}${lastCard}${goalCard}
       ${TWO_DB.includes(ex.id) && !cfg().dbPerHand && prev ? `<div class="card"><div class="hint" style="text-align:left">Dumbbell weights are now <b>per dumbbell</b>. If you've been adding both together, convert your old entries once so your history, max and goal line up.</div><button class="primary" data-act="db-convert" style="background:var(--surface-2);color:var(--ink)">Convert old dumbbell entries (halve them)</button></div>` : ""}
       <div class="stepper"><div class="lbl">${ex.assist ? "Assist weight (lb)" : ex.iso ? "Weight per side (lb)" : TWO_DB.includes(ex.id) ? "Weight per dumbbell (lb)" : ex.cat === "free" ? "Dumbbell weight (lb)" : "Weight (lb)"}</div>
         <div class="step-row"><button class="step-btn" data-act="step" data-f="w" data-d="-5" aria-label="Minus 5 pounds">−5</button>
@@ -2099,6 +2112,11 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
         <button class="step-btn" data-act="step" data-f="r" data-d="1" aria-label="Plus 1 rep">+1</button></div>
       </div>
       <div class="live" id="live">${liveHTML()}</div>
+      ${sh.check ? `<div class="card check" id="check">
+        <div><b>${fmt(sh.check.w)} lb is ${Math.round(Math.abs(sh.check.pct) * 100)}% ${sh.check.pct > 0 ? "heavier" : "lighter"}</b> than ${sh.check.today ? "your earlier sets today" : `last time (${fmt(sh.check.ref)} lb on ${fmtDate(sh.check.k)})`}. Typo, or a different machine?</div>
+        <div class="fields2"><button class="primary" data-act="log-set" data-force="1">It's right, log it</button><button class="primary" data-act="check-fix" style="background:var(--surface-2);color:var(--ink)">Fix the weight</button></div>
+        <button class="linkbtn" data-act="pick" style="padding:0">Different machine? Pick it instead</button>
+      </div>` : ""}
       <div class="logrow">${ex.assist ? "" : `<button class="wu-btn" data-act="wu" aria-pressed="${!!sh.wu}">Warm-up</button>`}<button class="primary" data-act="log-set">${logLabel}</button></div>
       ${sh.edit != null ? `<div class="hint">Editing a set. Tap <b>Warm-up</b> to switch it between warm-up and working.</div><button class="cancel-edit" data-act="cancel-edit">Cancel edit</button>` : ""}
       ${sets.length ? `<div class="setrows">${rows}</div><div class="hint">Tap a set to fix it.</div>`
@@ -2202,14 +2220,34 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
 
   // ---------- Events ----------
   let toastT;
-  function toast(msg, kind) {
+  function toast(msg, kind, action) {
     const t = $("#toast");
     t.textContent = msg;
+    if (action) {
+      const b = document.createElement("button");
+      b.className = "toast-act";
+      b.textContent = action.label;
+      b.addEventListener("click", () => { clearTimeout(toastT); t.classList.remove("on"); action.fn(); });
+      t.appendChild(b);
+    }
     t.className = "toast";
     void t.offsetWidth;
-    t.className = "toast on" + (kind ? " " + kind : "");
+    t.className = "toast on" + (kind ? " " + kind : "") + (action ? " act" : "");
     clearTimeout(toastT);
-    toastT = setTimeout(() => t.classList.remove("on"), kind === "pr" ? 3600 : 2600);
+    toastT = setTimeout(() => t.classList.remove("on"), action ? 5000 : kind === "pr" ? 3600 : 2600);
+  }
+  // Removes sets (matched by their logged time) from an entry; drops the entry if nothing is left and it wasn't planned.
+  function undoSets(date, entryId, times) {
+    mutateDay(date, day => {
+      const e = day.entries.find(x => x.id === entryId);
+      if (!e) return;
+      e.sets = (e.sets || []).filter(x => !times.includes(x.t));
+      if (!e.sets.length && !e.c && !e.planned) day.entries = day.entries.filter(x => x.id !== entryId);
+    });
+    if (S.sheet && S.sheet.type === "log" && S.sheet.entryId === entryId && !currentEntry()) S.sheet.entryId = null;
+    if (S.sheet) renderSheet();
+    renderMain();
+    toast("Undone");
   }
 
   document.addEventListener("click", ev => {
@@ -2235,9 +2273,29 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
         toast(i >= 0 ? "Removed from Mine" : "Added to Mine");
         break;
       }
+      case "check-fix": {
+        sh.check = null; renderSheet();
+        const wi = $("#w-in"); if (wi) { wi.focus(); }
+        break;
+      }
+      case "log-all": {
+        const ps = prevSession(sh.exId, sh.date);
+        if (!ps) break;
+        const ws = work(ps.e.sets), t0 = Date.now(), times = ws.map((x, i) => t0 + i);
+        mutateDay(sh.date, day => {
+          let e = sh.entryId && day.entries.find(x => x.id === sh.entryId);
+          if (!e) { e = { id: uid(), ex: sh.exId, t: t0, sets: [] }; day.entries.push(e); sh.entryId = e.id; }
+          e.sets = (e.sets || []).concat(ws.map((x, i) => ({ w: x.w, r: x.r, t: times[i] })));
+        });
+        const d = sh.date, id = sh.entryId;
+        renderSheet(); renderMain(); updateWake();
+        toast(`Logged ${ws.length} sets like last time`, null, { label: "Undo", fn: () => undoSets(d, id, times) });
+        break;
+      }
       case "step": {
         const f = el.dataset.f, d = +el.dataset.d;
         readLiftInputs();
+        if (sh.check) { sh.check = null; const c = $("#check"); if (c) c.remove(); }
         if (f === "w") { sh.w = Math.max(0, Math.round((sh.w + d) * 10) / 10); if (!sh.wu) sh.base = sh.w; }
         else sh.r = Math.max(1, sh.r + d);
         const inp = $(f === "w" ? "#w-in" : "#r-in");
@@ -2248,6 +2306,15 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
       case "log-set": {
         readLiftInputs();
         if (!(sh.r > 0)) { toast("Enter how many reps you did."); break; }
+        // Way off from last time? Ask before logging (typo or a different machine). Not for warm-ups, edits or assisted machines.
+        if (el.dataset.force === "1") sh.okW = sh.w;
+        if (!sh.wu && sh.edit == null && sh.okW !== sh.w && !exById(sh.exId).assist) {
+          const cur = currentEntry(), ps = prevSession(sh.exId, sh.date), today = !!(cur && work(cur.sets).length);
+          const u = PP.unusualSet(today ? cur.sets : ps && ps.e.sets, sh.w);
+          if (u) { sh.check = { ...u, w: sh.w, today, k: ps && ps.k }; renderSheet(); break; }
+        }
+        sh.check = null;
+        const tNow = Date.now();
         const ex = exById(sh.exId), before = prMap(sh.exId);
         let idx = null;
         mutateDay(sh.date, day => {
@@ -2255,7 +2322,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
           if (!e) { e = { id: uid(), ex: sh.exId, t: Date.now(), sets: [] }; day.entries.push(e); sh.entryId = e.id; }
           e.sets = e.sets || [];
           if (sh.edit != null && e.sets[sh.edit]) { const nx = { ...e.sets[sh.edit], w: sh.w, r: sh.r }; if (sh.wu) nx.wu = true; else delete nx.wu; e.sets[sh.edit] = nx; idx = sh.edit; }
-          else { e.sets.push({ w: sh.w, r: sh.r, t: Date.now(), ...(sh.wu ? { wu: true } : {}) }); idx = e.sets.length - 1; }
+          else { e.sets.push({ w: sh.w, r: sh.r, t: tNow, ...(sh.wu ? { wu: true } : {}) }); idx = e.sets.length - 1; }
         });
         const wasEdit = sh.edit != null, loggedWu = !!sh.wu && !wasEdit;
         // A warm-up heavier than your working sets is almost always a mis-tap.
@@ -2266,9 +2333,10 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
         if (loggedWu || wasEdit) { sh.wu = false; if (sh.base && loggedWu) sh.w = sh.base; }
         const after = prMap(sh.exId), key = sh.entryId + ":" + idx;
         renderSheet(); sh.fresh = null; renderMain(); updateWake();
-        if (after[key] && !before[key]) toast(after[key].includes("e") ? `New PR · ${fmt(roundLoad(e1rm({ w: sh.w, r: sh.r })))} lb est. max` : `New PR · heaviest ${ex.name} at ${fmt(sh.w)} lb`, "pr");
-        else if (heavyWu) toast("Logged as a warm-up, but it's as heavy as your working sets. Tap it to change it if that was a mistake.");
-        else toast(wasEdit ? "Set updated" : loggedWu ? "Warm-up logged. Back to working sets." : `Set logged: ${fmt(sh.w)} × ${sh.r}`);
+        const undo = wasEdit ? null : { label: "Undo", fn: (d => () => undoSets(d, key.split(":")[0], [tNow]))(sh.date) };
+        if (after[key] && !before[key]) toast(after[key].includes("e") ? `New PR · ${fmt(roundLoad(e1rm({ w: sh.w, r: sh.r })))} lb est. max` : `New PR · heaviest ${ex.name} at ${fmt(sh.w)} lb`, "pr", undo);
+        else if (heavyWu) toast("Logged as a warm-up, but it's as heavy as your working sets. Tap the set to change it.", null, undo);
+        else toast(wasEdit ? "Set updated" : loggedWu ? "Warm-up logged. Back to working sets." : `Set logged: ${fmt(sh.w)} × ${sh.r}`, null, undo);
         break;
       }
       case "edit-set": {
@@ -2425,6 +2493,13 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
         toast(`Skipped ${exById(e.ex).name} today`);
         break;
       }
+      case "bw-log": {
+        const v = numOr(($("#bw-in") || {}).value);
+        if (v == null || v < 80 || v > 400) { toast("Enter your weight in pounds."); break; }
+        logBodyweight(v); renderMain();
+        toast(`Logged ${fmt(v)} lb. Goals updated.`);
+        break;
+      }
       case "export-csv": exportCSV().catch(() => toast("Couldn't create the spreadsheet.")); break;
       case "cfg": {
         const k = el.dataset.k;
@@ -2465,7 +2540,7 @@ body { background: var(--bg); font-family: var(--f-body); letter-spacing: -.01em
   document.addEventListener("change", ev => {
     if (ev.target.id !== "cfg-bw") return;
     const v = numOr(ev.target.value);
-    if (v != null && v >= 80 && v <= 400) { S.cfg = { ...(S.cfg || {}), bodyweight: v }; savePrefs(); renderMain(); toast(`Goals set for ${fmt(v)} lb bodyweight`); }
+    if (v != null && v >= 80 && v <= 400) { logBodyweight(v); renderMain(); toast(`Goals set for ${fmt(v)} lb bodyweight`); }
   });
   document.addEventListener("change", ev => {
     if (ev.target.id !== "cfg-smith") return;

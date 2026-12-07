@@ -1,9 +1,10 @@
 // Offline support: keep the app shell and fonts on the phone so it opens with no signal.
-const CACHE = "pinplate-v8";
+const CACHE = "pinplate-v9";
 const FONTS = "pinplate-fonts";
 const SHELL = [
   "./",
   "./index.html",
+  "./logic.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

@@ -6,7 +6,9 @@ A phone-first gym log for Planet Fitness. Tap a machine, log sets, see last time
 - Works offline. Workouts and photos are stored on the phone (IndexedDB); nothing is sent anywhere.
 - Back up from the header button ("Backup") and keep the file in Files or iCloud Drive.
 
-Files: `index.html` (the whole app), `sw.js` (offline cache), `manifest.webmanifest`, `icons/`.
+Files: `index.html` (screens and storage), `logic.js` (workout math, presets, goals, data migrations; no screen code), `sw.js` (offline cache), `manifest.webmanifest`, `icons/`.
+
+Tests: `node --test tests/` (Node 18+). Run them before every deploy; they cover the max math, next-step suggestions, preset rotation, goals, unusual-entry checks, the month review, migrations and backup restore.
 When you change `index.html`, bump `CACHE` in `sw.js` so phones pick up the new version.
 
 ## Cloud sync setup
